@@ -1,164 +1,61 @@
-A list of available quark types.
+A list of available quark types with examples.
 
 ## Contents
 
 - [Contents](#contents)
-- [execve, execveat](#execve-execveat)
-- [fork-and-rename](#fork-and-rename)
-- [connect](#connect)
-- [listen](#listen)
-- [copy](#copy)
-- [remove](#remove)
-- [chown, fchown, fchownat, lchown](#chown-fchown-fchownat-lchown)
 - [chmod, fchmod, fchmodat](#chmod-fchmod-fchmodat)
-- [file-touch](#file-touch)
-- [file-create](#file-create)
+- [chown, fchown, fchownat, lchown](#chown-fchown-fchownat-lchown)
+- [connect](#connect)
+- [copy](#copy)
+- [execve, execveat](#execve-execveat)
 - [file-append](#file-append)
+- [file-create](#file-create)
+- [file-touch](#file-touch)
+- [fork-and-rename](#fork-and-rename)
+- [listen](#listen)
+- [remove](#remove)
 
-## execve, execveat
+## chmod, fchmod, fchmodat
 
-Example:
+Change the access permissions of a file.
+
+### Usage
+
+```txt
+"chmod" : { "path" : "<file>", "mode" : "<mode>" }
+```
+
+### Details
+
+- `mode` must be a octal-formatted string.
+
+### Example atom
 
 ```json
 {
-    "name" : "NIX-WHOIS-TRANSFER",
-    "execve" : [ "whois", "-h", "redcanary.com", "-p", "443", "iioo" ],
-    "execveat" : [ "whois", "-h", "redcanary.com", "-p", "443", "iioo" ]
+    "name" : "CHMOD-EXISTING-FILE",
+    "chmod" : { "path" : "/tmp/cr.path.test", "mode" : "600" },
+    "fchmod" : { "path" : "/tmp/cr.descriptor.test", "mode" : "060" },
+    "fchmodat" : { "path" : "/tmp/cr.at.test", "mode" : "606"  }
 }
 ```
-
-Details:
-- The [execve](http://man7.org/linux/man-pages/man2/execve.2.html) and [execveat](http://man7.org/linux/man-pages/man2/execveat.2.html) quarks take the same arguments.
-- The only difference between the two quarks is the underlying syscall that is used. Both will fork the reactor process and execute the list of CLI arguments provided.
-- The first argument will be used as the executable path, and the entire list will be passed as its
-arguments.
-- The path environment variable will be included in the search for the
-executable file.
-- [stdin](http://man7.org/linux/man-pages/man3/stdin.3.html), [stdout](http://man7.org/linux/man-pages/man3/stdin.3.html), and [stderr](http://man7.org/linux/man-pages/man3/stdin.3.html) will all be redirected to [/dev/null](https://en.wikipedia.org/wiki/Null_device). Take this into account when executing things that rely on TTY's being present.
-- The reactor process will wait for the new process to exit before continuing on to the next action.
-
-**Note**: `execveat` was added to the Linux kernel in v3.19. Kernel versions below this will fail with an `ENOSYS` error.
-
-## fork-and-rename
-
-Example:
-
-```json
-{
-    "name" : "NIX-WHOIS-TRANSFER-FAKE",
-    "fork-and-rename" : [ "whois", "-h", "redcanary.com", "-p", "443", "iioo" ],
-    "connect" : { "method": "socketcall", "protocol": "tcp4", "address": "redcanary.com", "port": 443 }
-}
-```
-
-Details:
-- `fork-and-rename` will [fork](http://man7.org/linux/man-pages/man2/fork.2.html) to create a new process, copy the Chain Reactor executable to a temporary directory, and execute it with the specified command line.
-- The process name is user defined. The example above has the Chain Reactor process purporting to be the `whois` binary.
-- Subsequent `quarks` after `fork-and-rename` will be executed in the new forked process.
-- `fork-and-rename` can be nested to create child processes.
-
-## connect
-
-Example:
-
-```json
-{
-    "name" : "C2-BEACON",
-    "fork-and-rename" : [ "crontab" ],
-    "connect" : { "method": "socketcall", "protocol": "tcp4", "address": "google.com", "port": 443 }
-}
-```
-
-Details:
-
-- `connect` establishes a network connection and sends 512 bytes of random data.
-- `connect` takes four arguments.
-  - `method`: `socketcall` or `syscall`
-  - `protocol`: `tcp4`, `tcp6`, `udp4`, or `udp6`
-  - `address`: The target address. DNS, IPV4, and IPV6 addresses are supported.
-  - `port`: The target port.
-
-Details for `method`:
-
-- If `socketcall` is defined, then the `socketcall` ABI is utilized.
-- If `syscall`, then the following syscalls are utilized:
-    - For TCP connections: [socket](http://man7.org/linux/man-pages/man2/socket.2.html), [connect](http://man7.org/linux/man-pages/man2/connect.2.html), [send](http://man7.org/linux/man-pages/man2/send.2.html)
-    - For UDP connections: [socket](http://man7.org/linux/man-pages/man2/socket.2.html), [sendto](http://man7.org/linux/man-pages/man3/sendto.3p.html)
-
-## listen
-
-Example:
-
-```json
-{
-    "name" : "C2-BIND",
-    "fork-and-rename" : [ "crontab" ],
-    "listen" : { "method": "socketcall", "protocol": "udp4", "address": "0.0.0.0", "port": 443 }
-}
-```
-
-Details:
-
-- `listen` listens for a connection of the specified type.
-- Chain Reactor will `fork` and do an implicit `connect` targeting the newly created socket to simulate a connection.
-- Listening for a network connection might require elevated privileges, so consider whether you want to run Chain Reactor as `root` or via `sudo`.
-- `listen` takes four arguments:
-  - `method`: `socketcall` or `syscall`
-  - `protocol`: `tcp4`, `tcp6`, `udp4`, or `udp6`
-  - `address`: The network interface that is used to listen on. `0.0.0.0`, `::/0`, `127.0.0.1`, and `::1/128` are supported.
-  - `port`: The port to listen on.
-
-Details for `method`:
-
-- If `socketcall` is defined, then the `socketcall` ABI is utilized.
-- If `syscall`, then the following syscalls are utilized:
-    - For TCP connections: [socket](http://man7.org/linux/man-pages/man2/socket.2.html), [bind](http://man7.org/linux/man-pages/man2/bind.2.html), [listen](http://man7.org/linux/man-pages/man2/listen.2.html), [accept4](http://man7.org/linux/man-pages/man2/accept.2.html), [recv](http://man7.org/linux/man-pages/man2/recv.2.html)
-    - For UDP connections: [socket](http://man7.org/linux/man-pages/man2/socket.2.html), [bind](http://man7.org/linux/man-pages/man2/bind.2.html), [recv](http://man7.org/linux/man-pages/man2/recv.2.html)
-
-## copy
-
-Example:
-
-```json
-{
-    "name" : "LINUX-SHM-DIR-EXECUTION",
-    "copy" : [ "/proc/self/exe", "/dev/shm/chain_reactor" ],
-    "execve" : [ "/dev/shm/chain_reactor", "exit" ],
-    "remove" : [ "/dev/shm/chain_reactor" ]
-}
-```
-
-Details:
-
-- `copy` duplicates a file to another location, overwriting the destination if it
-exists.
-- The destination must be a file, or a name in a directory that does not exist.
-- `copy` does not support duplicating directories, or copying into a directory and
-appending the source's name.
-
-## remove
-
-Example:
-
-```json
-{
-    "name" : "LINUX-SHM-DIR-EXECUTION",
-    "copy" : [ "/proc/self/exe", "/dev/shm/chain_reactor" ],
-    "execve" : [ "/dev/shm/chain_reactor", "exit" ],
-    "remove" : [ "/dev/shm/chain_reactor" ]
-}
-```
-
-Details:
-
-- `remove` is similar to `rm -rf`. It will delete files or directories.
-- Any number of targets may be specified.
-- No errors will be generated during this operation.
-- Be careful when specifying paths, as this quark will indiscriminately delete everything specified in the list.
 
 ## chown, fchown, fchownat, lchown
 
-Example:
+Change the ownership of a file.
+
+### Usage
+
+```txt
+"chown" : { "path" : "<path>", "user" : "<user>", "group" : "<group>" }
+```
+
+### Details
+
+- `user` and `group` are strings and must encode valid names or numbers.
+- You might need elevated permissions to change file ownership.
+
+### Example atom
 
 ```json
 {
@@ -170,49 +67,138 @@ Example:
 }
 ```
 
-Details:
+## connect
 
-- Change the ownership of a file object
-- `user` or `group` are both strings. If a named user or group does not exist,
-  an attempt will be made to convert the string to a number. In the example above
-  the `user` field will be translated into the `uid` of `1000`, while `group` will
-  is set to `nogroup` a common default group entry, and will be translated to the
-  correct value.
-- It's common that changing ownership requires elevated privileges.
+Establish a network connection and send 512 random bytes.
 
-## chmod, fchmod, fchmodat
+### Usage
 
-Example:
+```txt
+"connect" : { "method": "<method>", "protocol": "<protocol>", "address": "<address>", "port": <port> }
+```
+
+### Details
+
+- `method` must be `socketcall` or `syscall`.
+  - `socketcall` uses the `socketcall` ABI.
+  - `syscall` uses the `socket`, `connect`, and `send` system calls for TCP
+    connections, and the `socket` and `sendto` system calls for UDP connections.
+- `protocol` must be `tcp4`, `tcp6`, `udp4`, or `udp6`.
+- `address` must be a valid DNS, IPV4, or IPV6 address.
+- `port` must be a valid port number.
+
+### Example atom
 
 ```json
 {
-    "name" : "CHMOD-EXISTING-FILE",
-    "chmod" : { "path" : "/tmp/cr.path.test", "mode" : "600" },
-    "fchmod" : { "path" : "/tmp/cr.descriptor.test", "mode" : "060" },
-    "fchmodat" : { "path" : "/tmp/cr.at.test", "mode" : "606"  }
+    "name" : "C2-BEACON",
+    "fork-and-rename" : [ "crontab" ],
+    "connect" : { "method": "socketcall", "protocol": "tcp4", "address": "google.com", "port": 443 }
 }
 ```
 
-Details:
+## copy
 
-- Change the file permissions of a target file.
-- `mode` should be a string in [octal format](http://man7.org/linux/man-pages/man2/chmod.2.html).
+Copy a file.
 
-## file-touch
+### Usage
+
+```txt
+"copy" : [ "<file>", "<destination>" ]
+```
+
+### Details
+
+- If `destination` exists, the reaction overwrites it.
+- `copy` can't operate on directories.
+
+### Example atom
 
 ```json
 {
-    "name" : "TOUCH-TMP-NEW-FILE",
-    "file-touch" : { "path" : "/tmp/cr.test" }
+    "name" : "LINUX-SHM-DIR-EXECUTION",
+    "copy" : [ "/proc/self/exe", "/dev/shm/chain_reactor" ],
+    "execve" : [ "/dev/shm/chain_reactor", "exit" ],
+    "remove" : [ "/dev/shm/chain_reactor" ]
 }
 ```
 
-Details:
+## execve, execveat
 
-- Creates a file if it doesn't exist at the target `path`.
-- Does not error if the file already exists.
+Execute a program with command-line arguments.
+
+### Usage
+
+```txt
+"execve" : [ "<program>", "<arg1>", "<arg2>", ..., "<argN>" ]
+```
+
+### Details
+
+- Chain Reactor includes PATH in its search for `program`.
+- Chain Reactor redirects the standard input, output, and error to `/dev/null`.
+- The reaction pauses until the process created by `execve` or `execveat`
+  terminates.
+- **Note:** `execveat` requires Linux kernel version 3.19 or higher.
+
+### Example atom
+
+```json
+{
+    "name" : "NIX-WHOIS-TRANSFER",
+    "execve" : [ "whois", "-h", "redcanary.com", "-p", "443", "iioo" ],
+    "execveat" : [ "whois", "-h", "redcanary.com", "-p", "443", "iioo" ]
+}
+```
+
+## file-append
+
+Append data to an existing file.
+
+### Usage
+
+```txt
+"file-append" : { "path" : "<file>", data : "<payload>", backup-and-revert : <boolean>  }
+```
+
+### Details
+
+- `payload` can be a string or a path to a file.
+  - If `payload` is a string, all escape sequences are converted to binary.
+  - Any files included as part of the payload are read at compilation time and
+    baked into the reaction executable.
+- If `backup-and-revert` is `true`, Chain Reactor creates a backup of the file
+  specified by `file`.
+
+### Example atom
+
+```json
+{
+    "name" : "PERSIST_CRONTAB",
+    "file-append" : { "path" : "/etc/crontab", data : "\n1 *	* * *	root   /var/www/malware-r-us/userkit\n", backup-and-revert : true  },
+}
+```
 
 ## file-create
+
+Create a file with data.
+
+### Usage
+
+```txt
+"file-create" : { "path" : "<file>", data : "<payload>", backup-and-revert : <boolean> }
+```
+
+### Details
+
+- `payload` can be a string or a path to a file.
+  - If `payload` is a string, all escape sequences are converted to binary.
+  - Any files included as part of the payload are read at compilation time and
+    baked into the reaction executable.
+- If `backup-and-revert` is `true`, Chain Reactor creates a backup of the file
+  specified by `file`.
+
+### Example atom
 
 ```json
 {
@@ -222,31 +208,113 @@ Details:
 }
 ```
 
-Details:
+## file-touch
 
-- Creates a file, truncating if it exits.
-- `data` can a string or a file path. If `data` is a string, all escape sequences
-  will be turned into binary so `\n`, and `\x00` work correctly. When `data` is
-  a file path, that file will be read during composition time, and baked into
-  the chain reactor deliverable.
-- `backup-and-revert` creates a backup of the target file specified by `path`.
-  If the target file does not exist, this field has no effect.
+Create an empty file.
 
-## file-append
+### Usage
+
+```txt
+"file-touch" : { "path" : "<file>" }
+```
+
+### Details
+
+- If `file` already exists, `file-touch` does nothing.
+
+### Example atom
 
 ```json
 {
-    "name" : "PERSIST_CRONTAB",
-    "file-append" : { "path" : "/etc/crontab", data : "\n1 *	* * *	root   /var/www/malware-r-us/userkit\n", backup-and-revert : true  },
+    "name" : "TOUCH-TMP-NEW-FILE",
+    "file-touch" : { "path" : "/tmp/cr.test" }
 }
 ```
 
-Details:
+## fork-and-rename
 
-- Appends to an existing file, fails if the file does not exist.
-- `data` can a string or a file path. If `data` is a string, all escape sequences
-  will be turned into binary so `\n`, and `\x00` work correctly. When `data` is
-  a file path, that file will be read during composition time, and baked into
-  the chain reactor deliverable.
-- `backup-and-revert` creates a backup of the target file specified by `path`.
-  If the target file does not exist, this field has no effect.
+Execute Chain Reactor under a different name.
+
+### Usage
+
+```txt
+"fork-and-rename" : [ "<name>", "<arg1>", "<arg2>", ..., "<argN>" ]
+```
+
+### Details
+
+- The reaction creates a new process, copies the Chain Reactor executable to a
+  temporary directory, and runs the executable as `name`.
+- Subsequent quarks execute in the new process.
+- You can use `fork-and-rename` repeatedly to create multiple child processes.
+
+### Example atom
+
+```json
+{
+    "name" : "NIX-WHOIS-TRANSFER-FAKE",
+    "fork-and-rename" : [ "whois", "-h", "redcanary.com", "-p", "443", "iioo" ],
+    "connect" : { "method": "socketcall", "protocol": "tcp4", "address": "redcanary.com", "port": 443 }
+}
+```
+
+## listen
+
+Listen for a network connection.
+
+### Usage
+
+```txt
+"listen" : { "method": "<method>", "protocol": "<protocol>, "address": "<address>", "port": <port> }
+```
+
+### Details
+
+- Chain Reactor forks and performs an implicit `connect` to simulate a network
+  connection.
+- You might need elevated permissions to listen for a network connection.
+- `method` must be `socketcall` or `syscall`.
+  - `socketcall` uses the `socketcall` ABI.
+  - `syscall` uses the `socket`, `bind`, `listen`, `accept4`, and `recv` system
+    calls for TCP connections, and the `socket`, `bind`, and `recv` system calls
+    for UDP connections.
+- `protocol` must be `tcp4`, `tcp6`, `udp4`, or `udp6`.
+- `address` must be `0.0.0.0`, `::/0`, `127.0.0.1`, or `::1/128`.
+- `port` must be a valid port number.
+
+### Example atom
+
+```json
+{
+    "name" : "C2-BIND",
+    "fork-and-rename" : [ "crontab" ],
+    "listen" : { "method": "socketcall", "protocol": "udp4", "address": "0.0.0.0", "port": 443 }
+}
+```
+
+## remove
+
+Delete any number of files or directories.
+
+### Usage
+
+```txt
+"remove" : [ "<path1>", "<path2>", ..., "<pathN>" ]
+```
+
+### Details
+
+- `remove` doesn't generate errors.
+- **Caution:** Deletion is permanent. Exercise the same caution with `remove` as
+  with `rm -rf`.
+
+### Example atom
+
+```json
+{
+    "name" : "LINUX-SHM-DIR-EXECUTION",
+    "copy" : [ "/proc/self/exe", "/dev/shm/chain_reactor" ],
+    "execve" : [ "/dev/shm/chain_reactor", "exit" ],
+    "remove" : [ "/dev/shm/chain_reactor" ]
+}
+```
