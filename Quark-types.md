@@ -14,6 +14,7 @@ A list of available quark types with examples.
 - [fork-and-rename](#fork-and-rename)
 - [listen](#listen)
 - [remove](#remove)
+- [sleep](#sleep)
 
 ## chmod, fchmod, fchmodat
 
@@ -316,5 +317,24 @@ Delete any number of files or directories.
     "copy" : [ "/proc/self/exe", "/dev/shm/chain_reactor" ],
     "execve" : [ "/dev/shm/chain_reactor", "exit" ],
     "remove" : [ "/dev/shm/chain_reactor" ]
+}
+```
+
+## sleep
+
+Sleep for a specified number of seconds.
+
+### Usage
+
+```txt
+"sleep" : <integer>
+```
+
+### Example atom
+
+```json
+{
+    "name" : "SLEEP-FOR-TEN-SECONDS",
+    "sleep" : 10
 }
 ```
